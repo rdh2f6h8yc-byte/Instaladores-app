@@ -214,7 +214,7 @@ document.title=PRODUCTO;document.querySelectorAll("[data-producto]").forEach(e=>
 let modoAlta=false; // false = entrar · true = crear cuenta
 function pintarModo(){$("bEntrar").textContent=modoAlta?"Crear cuenta":"Entrar";$("pass").autocomplete=modoAlta?"new-password":"current-password";
   $("bModo").textContent=modoAlta?"Ya tengo cuenta · Entrar":"¿Tu empresa aún no tiene cuenta? Crear cuenta gratis";$("bModo").hidden=!Nube.configurado();
-  $("sociales").hidden=!Nube.configurado();$("bApple").hidden=!Nube.puedeApple()}
+  $("sociales").hidden=!Nube.configurado()||esAndroid();$("bApple").hidden=!Nube.puedeApple()}
 function verAcceso(alta,txt){$("acceso").style.display="flex";$("inicio").style.display="none";$("avisoConf").hidden=Nube.configurado();
   $("fAcceso").hidden=!!alta;$("fAlta").hidden=!alta;if(txt)$("altaTxt").textContent=txt;pintarModo()}
 // Con sesión pero sin empresa: hay que darla de alta (o esperar a que te añadan) antes de entrar
@@ -253,8 +253,8 @@ function pintarInicio(){
   const h=new Date().getHours(),pf=Nube.perfil()||{},adm=Nube.esAdmin(),vc=Nube.verComo();
   $("saludo").textContent=vc?"Datos de "+vc.nombre:(h<6?"Buenas noches":h<13?"Buenos días":h<21?"Buenas tardes":"Buenas noches")+(pf.nombre?", "+pf.nombre:"");
   $("empNom").textContent=pf.empresa||PRODUCTO;$("bForm").hidden=!adm||!Nube.configurado()||!pf.empresa_id;$("bAvisos").hidden=!Nube.configurado();
-  const dp=Nube.diasPrueba();$("avisoPlan").innerHTML=!Nube.activa()?`<div class="estadoAv" style="background:#FDECEC;margin-top:14px"><b>Tu periodo de prueba ha terminado.</b> Puedes ver tus datos, pero no se guardan cambios nuevos.${adm?BOT_PLANES:" Avisa a tu administrador."}</div>`
-    :dp!==null&&dp<=2?`<div class="estadoAv" style="background:#FFF8EC;margin-top:14px">Te queda${dp===1?"":"n"} <b>${Math.max(dp,0)} día${dp===1?"":"s"}</b> de prueba.${adm?BOT_PLANES:""}</div>`:"";
+  const dp=Nube.diasPrueba();$("avisoPlan").innerHTML=!Nube.activa()?`<div class="estadoAv" style="background:#FDECEC;margin-top:14px"><b>Tu periodo de prueba ha terminado.</b> Puedes ver tus datos, pero no se guardan cambios nuevos.${adm?(esAndroid()?"":BOT_PLANES):" Avisa a tu administrador."}</div>`
+    :dp!==null&&dp<=2?`<div class="estadoAv" style="background:#FFF8EC;margin-top:14px">Te queda${dp===1?"":"n"} <b>${Math.max(dp,0)} día${dp===1?"":"s"}</b> de prueba.${adm&&!esAndroid()?BOT_PLANES:""}</div>`:"";
   $("tCon").hidden=$("tEst").hidden=!adm;$("bEquipo").hidden=!adm||!Nube.configurado();
   const cl=(lee("almara-clientes-v1")||{}).clientes||[],pl=(lee("almara-planos-v1")||{}).proy||[],pr=(lee("almara-pres-v1")||{}).lista||[];
   if(cl.length)$("nCli").textContent=cl.length+" cliente"+(cl.length>1?"s":"");
@@ -335,6 +335,8 @@ $("bSalir").onclick=cerrar;
 // ---------- Cuenta, suscripción y eliminar la cuenta ----------
 // En la app de App Store / Play Store no se muestran precios, botones de pago ni enlaces a Stripe:
 // las tiendas exigen su propio sistema de cobro. La suscripción se contrata y se gestiona en la web.
+// App de Android (Play Store): ahí no se contrata ni se gestiona la suscripción
+function esAndroid(){try{const C=window.Capacitor;return !!(C&&C.isNativePlatform&&C.isNativePlatform()&&C.getPlatform()==="android")}catch(e){return false}}
 const enApp=()=>!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 const fechaL=t=>t?new Date(t).toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"}):"";
 function enlacePago(u,pf,ses){try{const x=new URL(u);if(pf.empresa_id)x.searchParams.set("client_reference_id",pf.empresa_id);if(ses&&ses.user&&ses.user.email)x.searchParams.set("prefilled_email",ses.user.email);return x.href}catch(e){return""}}
@@ -346,6 +348,7 @@ function pintarCuenta(){const pf=Nube.perfil()||{},ses=Nube.sesion()||{},adm=Nub
   const pagoM=CFG.pagoMensual?enlacePago(CFG.pagoMensual,pf,ses):"",pagoA=CFG.pagoAnual?enlacePago(CFG.pagoAnual,pf,ses):"",precios=[CFG.precioMensual,CFG.precioAnual].filter(Boolean).join(" o ");
   let sus="";
   if(!adm)sus=`<p style="color:var(--gris);font-size:14px;line-height:1.45;margin:10px 0 0">La suscripción la lleva el administrador de tu empresa.</p>`;
+  else if(esAndroid()){sus=`<p style="color:var(--gris);font-size:14px;line-height:1.45;margin:10px 0 0">La suscripción no se contrata ni se gestiona desde la app de Android.</p>`}
   else if(enApp()){sus=Compra?`<div id="ctApple" style="margin-top:10px;font-size:14px;color:var(--gris)">Cargando precios de App Store…</div>`:`<p style="color:var(--gris);font-size:14px;margin:10px 0 0">La compra dentro de la app no está disponible en esta versión. Actualiza la app.</p>`}
   else{
     if(!pagada)sus+=(pagoM||pagoA)?(pagoM?`<a class="bt az" href="${esc(pagoM)}" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:10px">Suscripción mensual${CFG.precioMensual?" · "+esc(CFG.precioMensual):""}</a>`:"")
@@ -418,6 +421,7 @@ $("bForm").onclick=()=>{localStorage.setItem("almara-vio-form","1");const pf=Nub
 $("vForm").addEventListener("click",e=>{if(e.target===$("vForm")||e.target.closest("[data-cerrar]"))$("vForm").classList.remove("on")});
 // ---------- Avisos al móvil ----------
 function estadoBoton(){const nativa=window.PushBorna&&PushBorna.nativa();
+  if(nativa&&!PushBorna.disponible()){$("avEstado").textContent="Llegarán en una próxima versión";return}
   if(!nativa){$("avEstado").textContent="Actívalas en la app del móvil";return}
   PushBorna.concedido().then(ok=>{$("avEstado").textContent=ok?"Activadas en este móvil ✓":"Te avisa de contactos y presupuestos"})}
 async function pintarAvisos(){const c=$("avCuerpo"),adm=Nube.esAdmin();
@@ -426,7 +430,9 @@ async function pintarAvisos(){const c=$("avCuerpo"),adm=Nube.esAdmin();
   const prefs=await Nube.api("rpc/mis_avisos",{method:"POST",body:"{}"}).catch(()=>null);
   if(!prefs){c.innerHTML=`<div class="estadoAv" style="background:#FDECEC">No se han podido leer los avisos. Comprueba la conexión. Si acabas de actualizar, falta ejecutar el SQL nuevo en Supabase.</div>`;return}
   const nativa=window.PushBorna&&PushBorna.nativa();
-  let h=nativa
+  let h=nativa&&!PushBorna.disponible()
+    ?`<div class="estadoAv" style="background:#FFF8EC">Los avisos al móvil en Android llegarán en una próxima versión de la app.</div>`
+    :nativa
     ?`<p style="margin:0 0 8px;color:var(--gris);font-size:14px;line-height:1.45">${adm?"Te avisamos cuando entra un contacto por la web o cuando un cliente abre, acepta o rechaza un presupuesto.":"Te avisamos cuando un cliente abre, acepta o rechaza uno de tus presupuestos."}</p><div id="avPush"></div>`
     :`<div class="estadoAv" style="background:#FFF8EC">Las notificaciones llegan en la app instalada desde App Store o Play Store, no en el navegador. Ábrela en el móvil y pulsa <b>Activar</b>.</div>`;
   h+=`<h3 style="margin:16px 0 4px">Qué quieres que te avise</h3>`;
@@ -435,7 +441,7 @@ async function pintarAvisos(){const c=$("avCuerpo"),adm=Nube.esAdmin();
     <label class="sw"><span>👀 El cliente abre el presupuesto</span><input type="checkbox" data-k="visto" ${prefs.visto?"checked":""}></label>
     <p style="font-size:12px;color:var(--gris);line-height:1.4;margin-top:12px">Al tocar el aviso se abre la pantalla correspondiente. Llegan aunque tengas la app cerrada.</p>`;
   c.innerHTML=h;estadoBoton();
-  if(nativa)pintarPushNativo();
+  if(nativa&&PushBorna.disponible())pintarPushNativo();
   c.querySelectorAll("[data-k]").forEach(i=>i.onchange=async()=>{
     const siguiente={contactos:prefs.contactos,presupuestos:prefs.presupuestos,visto:prefs.visto,[i.dataset.k]:i.checked};
     try{await Nube.api("rpc/guardar_avisos",{method:"POST",body:JSON.stringify({p_contactos:!!siguiente.contactos,p_presupuestos:!!siguiente.presupuestos,p_visto:!!siguiente.visto})});prefs[i.dataset.k]=i.checked}
