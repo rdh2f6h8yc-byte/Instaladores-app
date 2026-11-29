@@ -53,3 +53,39 @@ workflows:
         notify:
           success: true
           failure: true
+
+  # Borna Android → archivo .aab para subir a Google Play Console.
+  # Antes de la primera compilación (una sola vez):
+  #   Codemagic → Team settings → Code signing identities → Android keystores → sube borna.keystore
+  #   con el nombre de referencia «borna» (contraseñas y alias: los que se dieron al crear la clave).
+  # La primera vez el .aab se sube a mano en Play Console (Prueba cerrada). Llega por correo y está en «Artifacts».
+  android-play:
+    name: Borna Android → Google Play
+    instance_type: linux_x2
+    max_build_duration: 45
+    environment:
+      android_signing:
+        - borna
+      node: 20
+      java: 21
+    scripts:
+      - name: Instalar dependencias
+        script: npm ci
+      - name: Copiar la web y preparar el proyecto de Android
+        script: |
+          node scripts/copiar-www.mjs
+          npx cap sync android
+      - name: Compilar el .aab firmado
+        script: |
+          cd android
+          chmod +x gradlew
+          ./gradlew bundleRelease
+    artifacts:
+      - android/app/build/outputs/bundle/release/*.aab
+    publishing:
+      email:
+        recipients:
+          - bornainstalaciones@gmail.com
+        notify:
+          success: true
+          failure: true

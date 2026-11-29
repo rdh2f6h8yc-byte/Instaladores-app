@@ -3,8 +3,11 @@
 window.PushBorna = (() => {
   let plugin = null, token = "", escuchando = false;
   const nativa = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  // En Android hace falta Firebase (google-services.json); sin él, registrarse cierra la app.
+  // Cuando esté listo, poner pushAndroid: true en config.js.
+  const disponible = () => nativa() && (window.Capacitor.getPlatform() === "ios" || !!(window.ALMARA_CONFIG || {}).pushAndroid);
   function P() {
-    if (!nativa()) return null;
+    if (!disponible()) return null;
     if (!plugin) plugin = window.Capacitor.registerPlugin("PushNotifications");
     return plugin;
   }
@@ -50,9 +53,9 @@ window.PushBorna = (() => {
   }
   // Si ya dio permiso, renueva el registro al entrar (el token puede cambiar)
   async function alEntrar() {
-    if (!nativa() || !window.Nube || !Nube.sesion()) return;
+    if (!disponible() || !window.Nube || !Nube.sesion()) return;
     escuchar();
     if (await concedido()) activar().catch(() => {});
   }
-  return { nativa, activar, concedido, soltar, alEntrar, token: () => token };
+  return { nativa, disponible, activar, concedido, soltar, alEntrar, token: () => token };
 })();

@@ -21,4 +21,6 @@ window.ALMARA_CONFIG = {
   supabaseAnonKey: "sb_publishable_mfH8pMp6z9zSlCBySj6XIw_ZyluI17O",
   // Avisos al móvil de la app instalada (App Store y Play Store)
   avisos: true,
+  // Avisos en la app de Android: ponerlo a true solo cuando android/app/google-services.json (Firebase) esté en su sitio
+  pushAndroid: false,
 };
